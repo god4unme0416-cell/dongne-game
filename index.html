@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>동네 대항전 (KRI 시안 v0.1)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#12161c;color:#e8edf3;font:15px/1.4 -apple-system,"Noto Sans KR",sans-serif;padding-bottom:40px}
+header{position:sticky;top:0;background:#1b222c;padding:10px 12px;border-bottom:1px solid #2c3644;z-index:5}
+header b{font-size:17px}
+.res{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;font-size:14px}
+.res span{background:#232c39;border-radius:6px;padding:2px 8px}
+.bar{display:flex;gap:8px;margin-top:6px}
+button{background:#2f6fed;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:14px}
+button.g{background:#34404f}
+button.r{background:#c0392b}
+button:disabled{opacity:.4}
+#map{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}
+.t{border:2px solid #34404f;border-radius:10px;padding:8px;background:#1b222c}
+.t.me{border-color:#2f6fed;background:#16233d}
+.t.ai{border-color:#8a3b3b;background:#2a1a1a}
+.t.ally{border-color:#2e9d5b;background:#14281d}
+.t.sel{outline:3px solid #ffd54a}
+.t h3{margin:0 0 4px;font-size:16px}
+.t small{display:block;color:#aab6c5}
+#panel{margin:0 10px 10px;background:#1b222c;border:1px solid #2c3644;border-radius:10px;padding:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0}
+#log{margin:0 10px;font-size:13px;color:#b8c4d3}
+#log div{padding:2px 0;border-bottom:1px solid #222b37}
+.note{margin:10px;font-size:12px;color:#8696a9}
+</style></head><body>
+<header>
+ <b>동네 대항전</b> <small style="color:#8696a9">KRI 시안 v0.1 · 부산 남구</small>
+ <div class="res" id="res"></div>
+ <div class="bar"><button class="g" onclick="act('speed')" id="spd">속도 ×1</button><button class="g" onclick="act('reset')">새로 시작</button></div>
+</header>
+<div id="map"></div>
+<div id="panel"></div>
+<div id="log"></div>
+<div class="note">시안은 이 폰 안에서만 저장되고 돌아가요. 다른 사람과 연합하기, KRI 실제 정보 연결은 다음 단계예요.</div>
+<script>
+var B={cafe:{n:'카페거리',c:100,inc:1,ap:6},market:{n:'전통시장',c:150,inc:1.5,ap:4},park:{n:'공원',c:120,inc:0,ap:8},school:{n:'학교',c:200,inc:0,ap:10},hospital:{n:'병원',c:300,inc:0,ap:12},station:{n:'지하철역',c:500,inc:2,ap:15}};
+var TOWNS=[{id:'dy',n:'대연동',adj:['mh','yd']},{id:'mh',n:'문현동',adj:['dy','gm']},{id:'yd',n:'용당동',adj:['dy','gm','yh']},{id:'gm',n:'감만동',adj:['mh','yd','ua']},{id:'ua',n:'우암동',adj:['gm']},{id:'yh',n:'용호동',adj:['yd']}];
+var KEY='dongne_v01',MAXB=5,S=null,sel='dy',speed=1,timer=null;
+
+function newGame(){
+  var ts=TOWNS.map(function(t){var me=t.id==='dy';return {id:t.id,owner:me?'me':'ai',pop:me?200:150,army:me?10:150,gold:me?0:100,b:{},ally:false};});
+  return {gold:300,tick:0,t:Date.now(),towns:ts,log:['대연동에서 시작해요. 상권을 키워 사람을 모으세요.'],over:null};
+}
+function info(id){return TOWNS.filter(function(t){return t.id===id})[0];}
+function tw(id){return S.towns.filter(function(t){return t.id===id})[0];}
+function cnt(t,k){return t.b[k]||0;}
+function appeal(t){var a=20;for(var k in B)a+=cnt(t,k)*B[k].ap;return a;}
+function cap(t){return appeal(t)*12;}
+function power(t){return t.army*(1+appeal(t)/100);}
+function cost(t,k){return Math.round(B[k].c*(1+0.35*cnt(t,k)));}
+function log(m){S.log.unshift(m);if(S.log.length>30)S.log.pop();}
+function fmt(n){return Math.floor(n).toLocaleString('ko-KR');}
+
+function econ(t){
+  var ap=appeal(t),c=cap(t),inc=t.pop*0.05;
+  for(var k in B)inc+=cnt(t,k)*B[k].inc;
+  t.pop+=(c-t.pop)*0.02+(t.pop<c?0.1:0);
+  if(t.pop<10)t.pop=10;
+  if(t.owner==='me')S.gold+=inc;else{t.gold+=inc;var m=t.pop*0.2;if(t.army<m)t.army+=t.pop*0.0015;}
+}
+function aiBuild(t){
+  var best=null;
+  for(var k in B){if(cnt(t,k)>=MAXB)continue;var c=cost(t,k);if(c<=t.gold&&(!best||B[k].ap/c>B[best].ap/cost(t,best)))best=k;}
+  if(best){t.gold-=cost(t,best);t.b[best]=cnt(t,best)+1;}
+}
+function resolve(a,d,sent,bonus,byPlayer){
+  var ap=sent*(1+appeal(a)/100)+bonus, dp=power(d)*1.4;
+  var win=ap>dp;
+  var an=info(a.id).n,dn=info(d.id).n;
+  if(win){
+    var lossRate=Math.min(0.8,0.5*dp/ap+0.1);
+    a.army-=sent;var surv=sent*(1-lossRate);
+    d.owner=a.owner;d.army=surv;d.pop*=0.6;d.ally=false;d.gold=0;
+    log((byPlayer?'⚔️ 승리! ':'🚨 ')+dn+(byPlayer?'을 점령했어요.':'이(가) '+an+'에게 넘어갔어요.'));
+  }else{
+    a.army-=sent*0.8;d.army*=Math.max(0.3,1-ap/dp*0.5);
+    log((byPlayer?'💥 패배. ':'🛡️ ')+dn+(byPlayer?'을 못 뚫었어요. 병력 손실.':'이(가) '+an+'의 공격을 막았어요.'));
+  }
+  if(a.army<0)a.army=0;
+}
+function aiAttack(){
+  TOWNS.forEach(function(inf){
+    var a=tw(inf.id);if(a.owner!=='ai'||a.ally)return;
+    var tg=null;
+    inf.adj.forEach(function(x){var d=tw(x);if(d.owner==='me'&&(!tg||power(d)<power(tg)))tg=d;});
+    if(!tg)return;
+    var sent=Math.floor(a.army*0.7);
+    if(sent<5)return;
+    if(sent*(1+appeal(a)/100)>power(tg)*1.4*1.3)resolve(a,tg,sent,0,false);
+  });
+}
+function step(){
+  S.tick++;
+  S.towns.forEach(econ);
+  if(S.tick%90===0)S.towns.forEach(function(t){if(t.owner==='ai')aiBuild(t);});
+  if(S.tick%180===0)aiAttack();
+  checkOver();
+}
+function checkOver(){
+  var m=S.towns.filter(function(t){return t.owner==='me'}).length;
+  if(m===TOWNS.length&&!S.over){S.over='win';log('🏆 남구 전체를 차지했어요!');}
+  if(m===0&&!S.over){S.over='lose';log('💀 모든 동네를 잃었어요.');}
+}
+function save(){S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function load(){
+  try{var r=localStorage.getItem(KEY);if(r){S=JSON.parse(r);return true;}}catch(e){}
+  return false;
+}
+
+function act(a,x,y,z){
+  if(a==='speed'){speed=speed===1?5:1;document.getElementById('spd').textContent='속도 ×'+speed;return;}
+  if(a==='reset'){if(confirm('처음부터 다시 시작할까요?')){S=newGame();sel='dy';render();save();}return;}
+  if(a==='sel'){sel=x;render();return;}
+  if(S.over)return;
+  var t=tw(sel);
+  if(a==='build'){var c=cost(t,x);if(cnt(t,x)>=MAXB||S.gold<c)return;S.gold-=c;t.b[x]=cnt(t,x)+1;log(info(t.id).n+': '+B[x].n+' 건설');}
+  if(a==='train'){var n=+x,cc=50*n;if(S.gold<cc||t.army+n>t.pop*0.5)return;S.gold-=cc;t.army+=n;log(info(t.id).n+': 병력 '+n+' 훈련');}
+  if(a==='attack'){
+    var d=tw(x),sent=Math.floor(t.army*0.7);
+    if(sent<5){log('병력이 부족해요. 5 이상 보낼 수 있어야 해요.');render();return;}
+    var bonus=0;S.towns.forEach(function(o){if(o.ally&&o.owner==='ai')bonus+=power(o)*0.3;});
+    resolve(t,d,sent,bonus,true);checkOver();
+  }
+  if(a==='ally'){
+    var d2=tw(x);
+    if(d2.ally){d2.ally=false;log(info(x).n+' 동맹 해제');}
+    else{if(S.gold<300){return;}S.gold-=300;d2.ally=true;log('🤝 '+info(x).n+'과(와) 동맹. 공격할 때 힘을 보태 줘요.');}
+  }
+  render();save();
+}
+function render(){
+  var mine=S.towns.filter(function(t){return t.owner==='me'});
+  var pop=0,army=0;mine.forEach(function(t){pop+=t.pop;army+=t.army;});
+  document.getElementById('res').innerHTML='<span>💰 '+fmt(S.gold)+'</span><span>👥 '+fmt(pop)+'</span><span>⚔️ '+fmt(army)+'</span><span>🏘️ '+mine.length+'/'+TOWNS.length+'</span>';
+  var h='';
+  S.towns.forEach(function(t){
+    var cls=t.owner==='me'?'me':(t.ally?'ally':'ai');
+    h+='<div class="t '+cls+(t.id===sel?' sel':'')+'" onclick="act(\'sel\',\''+t.id+'\')"><h3>'+info(t.id).n+' '+(t.owner==='me'?'🔵':(t.ally?'🟢':'🔴'))+'</h3>'
+     +'<small>인구 '+fmt(t.pop)+' / '+fmt(cap(t))+'</small><small>매력도 '+appeal(t)+'</small><small>병력 '+fmt(t.army)+' · 힘 '+fmt(power(t))+'</small></div>';
+  });
+  document.getElementById('map').innerHTML=h;
+  var t=tw(sel),p='<b>'+info(sel).n+'</b> ';
+  if(S.over){p+='<div class="row"><b>'+(S.over==='win'?'🏆 승리!':'💀 패배')+'</b><button onclick="act(\'reset\')">다시 시작</button></div>';}
+  else if(t.owner==='me'){
+    p+='(내 동네)';
+    for(var k in B){
+      var c=cost(t,k),mx=cnt(t,k)>=MAXB;
+      p+='<div class="row"><span>'+B[k].n+' Lv'+cnt(t,k)+'<small style="color:#8696a9"> 매력도+'+B[k].ap+(B[k].inc?' 수입+'+B[k].inc:'')+'</small></span><button '+((mx||S.gold<c)?'disabled':'')+' onclick="act(\'build\',\''+k+'\')">'+(mx?'최대':fmt(c)+'💰')+'</button></div>';
+    }
+    p+='<div class="row"><span>병력 훈련 (1명 50💰)</span><span><button class="g" '+(S.gold<500?'disabled':'')+' onclick="act(\'train\',10)">+10</button> <button class="g" '+(S.gold<2500?'disabled':'')+' onclick="act(\'train\',50)">+50</button></span></div>';
+    var ad=info(sel).adj.filter(function(x){return tw(x).owner==='ai'});
+    if(ad.length)p+='<hr style="border-color:#2c3644"><b>공격 (병력 70% 출동)</b>';
+    var bonus=0;S.towns.forEach(function(o){if(o.ally&&o.owner==='ai')bonus+=power(o)*0.3;});
+    ad.forEach(function(x){
+      var d=tw(x),mine2=Math.floor(t.army*0.7)*(1+appeal(t)/100)+bonus;
+      p+='<div class="row"><span>'+info(x).n+' <small style="color:#8696a9">내 힘 '+fmt(mine2)+' vs 방어 '+fmt(power(d)*1.4)+'</small></span>'+(d.ally?'<small>동맹</small>':'<button class="r" onclick="act(\'attack\',\''+x+'\')">공격</button>')+'</div>';
+    });
+  }else{
+    p+=t.ally?'(동맹)':'(상대 동네)';
+    p+='<div class="row"><span>'+(t.ally?'동맹을 풀 수 있어요':'동맹 비용 300💰, 서로 공격 안 해요')+'</span><button class="g" '+((!t.ally&&S.gold<300)?'disabled':'')+' onclick="act(\'ally\',\''+t.id+'\')">'+(t.ally?'해제':'동맹')+'</button></div>';
+    p+='<small style="color:#8696a9">공격은 내 동네를 골라서, 옆 동네를 대상으로 할 수 있어요.</small>';
+  }
+  document.getElementById('panel').innerHTML=p;
+  document.getElementById('log').innerHTML=S.log.map(function(m){return '<div>'+m+'</div>'}).join('');
+}
+function loop(){
+  var n=speed;
+  for(var i=0;i<n&&!S.over;i++)step();
+  render();if(S.tick%5===0)save();
+}
+function init(){
+  if(!load())S=newGame();
+  var away=Math.min(1200,Math.floor((Date.now()-S.t)/1000));
+  if(away>10&&!S.over){for(var i=0;i<away&&!S.over;i++)step();log('자리를 비운 '+Math.floor(away/60)+'분 동안 시간이 흘렀어요 (최대 20분).');}
+  render();
+  timer=setInterval(loop,1000);
+}
+if(typeof document!=='undefined'&&document.getElementById&&typeof window!=='undefined'){init();}
+</script></body></html>
