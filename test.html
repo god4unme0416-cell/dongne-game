@@ -248,12 +248,14 @@ function tryGather(){if(P.gathCd>0||dead)return;var got=null;
  if(!got)showMsg('주변에 자원이 없다');}
 function dmgMach(m,dmg){m.hp-=dmg;m.alert=1.5;m.flash=0.12;fx('spark',m.x,m.y,'#ff7b72',8);floatTxt(m.x,m.y-26,'-'+dmg,'#ffd97a');shake=Math.max(shake,0.15);SFX.hit();}
 function tryAtk(){if(P.atkCd>0||dead)return;
- var w=P.weapon,fxp=P.x+Math.cos(P.face)*36,fyp=P.y+Math.sin(P.face)*36;
+ var w=P.weapon;
+ var fxp=P.x+Math.cos(P.face)*36,fyp=P.y+Math.sin(P.face)*36;
  if(w==='rifle'){P.atkCd=0.35;if(P.ammo<=0){showMsg('탄약 없음 — 탄약을 만들어라');return;}
   P.ammo--;tracers.push({x:fxp,y:fyp,a:P.face,life:0.12,len:300});muzT=0.08;SFX.shoot();fx('spark',fxp,fyp,'#ffd97a',6);
   var best=null,bd=1e9;mach.forEach(function(m){var dx=m.x-P.x,dy=m.y-P.y,dd=Math.hypot(dx,dy);if(dd>240)return;
    var ang=Math.atan2(dy,dx),diff=Math.abs(Math.atan2(Math.sin(ang-P.face),Math.cos(ang-P.face)));if(diff<0.28&&dd<bd){bd=dd;best=m;}});
   if(best)dmgMach(best,36);else showMsg('빗나갔다');return;}
+ var near=null,nd=70;mach.forEach(function(m){var dd=Math.hypot(m.x-P.x,m.y-P.y);if(dd<nd){nd=dd;near=m;}});if(near)P.face=Math.atan2(near.y-P.y,near.x-P.x);
  P.atkCd=0.45;P.swingAt=gameTime;var dmg=w==='club'?40:15;fx('spark',fxp,fyp,'#ffd97a',6);
  var hit=0;mach.forEach(function(m){if(Math.hypot(m.x-fxp,m.y-fyp)<52){dmgMach(m,dmg);hit=1;}});
  if(hit)showMsg('타격!');}
