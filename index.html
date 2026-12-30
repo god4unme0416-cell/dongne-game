@@ -70,10 +70,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%}
 <div id="title" class="overlay">
  <canvas id="tbg"></canvas>
  <h1>ASI 폐허</h1>
- <p>기계가 세상을 집어삼켰다 · v1.0</p>
+ <p>기계가 세상을 집어삼켰다 · v8.0</p>
  <button id="btnNew">새 게임</button>
  <button id="btnCont" disabled>이어하기</button>
 </div>
+<div id="win" class="overlay"><h2>구조 신호 송출</h2><p id="winStat" style="white-space:pre-line;line-height:1.7"></p><button id="btnWinRetry">새 게임</button></div>
 <div id="dead" class="overlay">
  <h2>기계에게 당했다</h2>
  <p id="deadStat" style="white-space:pre-line;line-height:1.7"></p>
@@ -148,7 +149,7 @@ function makeWorld(){gcv=null;ents=[];mach=[];projs=[];shelter=null;fxParts=[];f
  for(var i=0;i<16;i++)ents.push({k:'wreck',x:rr(ZONE.x+40,W-40),y:rr(ZONE.y+40,H-40),hp:999,rot:rr(0,6.28),c:['#5a3a2a','#2e4a5b','#6b5a2a'][i%3]});
  for(var i=0;i<10;i++)ents.push({k:'barrel',x:rr(ZONE.x+40,W-40),y:rr(ZONE.y+40,H-40),hp:999});
  for(var i=0;i<12;i++)ents.push({k:'water',x:rr(ZONE.x+40,W-40),y:rr(ZONE.y+40,H-40),hp:999});
- ents.push({k:'cache',x:2740,y:2700,hp:999,day:0});
+ ents.push({k:'cache',x:2740,y:2700,hp:999,day:0});ents.push({k:'tower',x:2960,y:250,hp:999});
  for(var i=0;i<46;i++)ents.push({k:'crate',x:rr(40,W-40),y:rr(40,H-40),hp:1,sz:34,seen:0});
  for(var i=0;i<60;i++)ents.push({k:'rock',x:rr(40,W-40),y:rr(40,H-40),hp:999,sz:rr(22,34),v:rs()<0.5?'rockA':'rockB'});
  for(var i=0;i<22;i++)ents.push({k:'wreck',x:rr(60,W-60),y:rr(60,H-60),hp:999,rot:rr(0,6.28),c:['#7a2e2a','#2e4a6b','#8a7a3a','#3d4a3a','#5a5f66'][i%5]});
@@ -159,7 +160,7 @@ function makeWorld(){gcv=null;ents=[];mach=[];projs=[];shelter=null;fxParts=[];f
  [[1340,1400],[1380,1300],[1320,1450],[1430,1290],[1300,1340]].forEach(function(p){ents.push({k:'scrap',x:p[0],y:p[1],hp:2,sz:rr(30,38),seen:0});});
  [[1300,1500],[1500,1300]].forEach(function(p){ents.push({k:'crate',x:p[0],y:p[1],hp:1,sz:34,seen:0});});}
 function newP(){return{x:W/2,y:H/2,vx:0,vy:0,face:0,moving:0,bob:0,hp:100,hunger:80,thirst:80,inv:{wood:0,metal:0,parts:0,food:1,water:1},
- store:{wood:0,metal:0,parts:0,food:0,water:0},weapon:'hands',ammo:0,workbench:false,atkCd:0,gathCd:0,travel:0};}
+ store:{wood:0,metal:0,parts:0,food:0,water:0},weapon:'club',ammo:0,workbench:false,atkCd:0,gathCd:0,travel:0};}
 function spawnMach(){var n=day===1?2:3+day*2;mach=[];for(var i=0;i<n;i++){var a=rr(0,6.28),d=rr(700,1400);var r=rs(),k=r<0.35?'drone':(r<0.6?'dog':(r<0.85?'stalker':'sentinel'));if(day<2&&(k==='stalker'||k==='sentinel'))k='dog';
  var hp=k==='drone'?60:k==='dog'?90:k==='stalker'?70:220;var m={x:Math.max(30,Math.min(W-30,P.x+Math.cos(a)*d)),y:Math.max(30,Math.min(H-30,P.y+Math.sin(a)*d)),k:k,hp:hp,maxhp:hp,vx:0,vy:0,alert:0,wander:rr(0,6.28),cd:rr(0,2),warn:0,charge:0,strafe:rs()<0.5?1:-1};
  if(!shelter||dist(m,shelter)>500)mach.push(m);}}
@@ -211,7 +212,7 @@ function updProj(dt){
   if(p.life<=0||p.x<0||p.y<0||p.x>W||p.y>H)projs.splice(i,1);}}
 
 /* ---------- player ---------- */
-function step(dt){if(dead||!started)return;zoneTick();tSec+=dt;gameTime+=dt;
+function step(dt){if(dead||!started||won)return;zoneTick();if(day>=5){var tw=ents.find(function(e){return e.k==='tower';});if(tw&&Math.hypot(tw.x-P.x,tw.y-P.y)<90)winGame();}tSec+=dt;gameTime+=dt;
  if(phase==='day'&&tSec>80){phase='dusk';showMsg('해가 진다. 쉘터를 짓고 안으로 들어가라. 쉘터 안에서는 공격받지 않는다.');tSec=0;}
  else if(phase==='dusk'&&tSec>15){phase='night';tSec=0;}
  else if(phase==='night'&&tSec>70){phase='day';if(day===1)night1Done=true;day++;tSec=0;spawnMach();weather=pickWeather();if(day>=2&&rs()<0.6)spawnSupply();showMsg(day+'일차 아침');}
@@ -320,7 +321,7 @@ function questList(){return [
  {id:'shelter',t:'쉘터 짓기',n:shelter?1:0,g:1,d:!!shelter},
  {id:'night1',t:'첫 밤: 쉘터에서 밤 넘기기',n:night1Done?1:0,g:1,d:night1Done},
  {id:'machines',t:'기계 3대 파괴',n:Math.min(stats.kills,3),g:3,d:stats.kills>=3},
- {id:'upgrade',t:'쉘터 업그레이드 (작업대)',n:P.workbench?1:0,g:1,d:!!P.workbench}];}
+ {id:'upgrade',t:'쉘터 업그레이드 (작업대)',n:P.workbench?1:0,g:1,d:!!P.workbench},{id:'tower',t:'5일차 이후 북동쪽 무선탑에서 구조 신호',n:won?1:0,g:1,d:!!won}];}
 var questOpen=false;
 function updQuests(){if(!P)return;var q=questList(),html='';
  q.forEach(function(x){if(x.d&&!qDone[x.id]){qDone[x.id]=1;showMsg('퀘스트 완료: '+x.t);SFX.build();}
@@ -335,9 +336,19 @@ function updTutorial(){var el=document.getElementById('tut');if(tutDone||!starte
  el.style.display='block';el.innerHTML='<b>튜토리얼 '+(tutStep+1)+'/3</b>'+TUT[tutStep];}
 
 /* ---------- save / title ---------- */
-function save(){if(!started||dead||!P)return;try{store.set(SAVE_KEY,JSON.stringify({P:{x:P.x,y:P.y,hp:P.hp,hunger:P.hunger,thirst:P.thirst,inv:P.inv,store:P.store,weapon:P.weapon,ammo:P.ammo,workbench:P.workbench},day:day,phase:phase,tSec:tSec,shelter:shelter,stats:stats,night1Done:night1Done,tutStep:tutStep,tutDone:tutDone,qDone:qDone}));}catch(e){}}
+function save(){if(!started||dead||won||!P)return;try{store.set(SAVE_KEY,JSON.stringify({P:{x:P.x,y:P.y,hp:P.hp,hunger:P.hunger,thirst:P.thirst,inv:P.inv,store:P.store,weapon:P.weapon,ammo:P.ammo,workbench:P.workbench},day:day,phase:phase,tSec:tSec,shelter:shelter,stats:stats,night1Done:night1Done,tutStep:tutStep,tutDone:tutDone,qDone:qDone}));}catch(e){}}
 function hasSave(){try{return !!store.get(SAVE_KEY);}catch(e){return false;}}
-function newGame(){try{store.del(SAVE_KEY);}catch(e){}
+var newArmed=0,won=false;
+function askNew(){var had=null;try{had=store.get(SAVE_KEY);}catch(e){}
+ var b=document.getElementById('btnNew');if(!had){newGame();return;}
+ if(Date.now()-newArmed<4000){newArmed=0;b.textContent='새 게임';newGame();return;}
+ newArmed=Date.now();b.textContent='저장을 지우고 새로? 한 번 더 누르기';}
+function drawTowerP(e){var x=e.x,y=e.y;shadowEl(x,y+40,26,10,0.4);ctx.strokeStyle='#9aa3ad';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x-26,y+40);ctx.lineTo(x,y-50);ctx.lineTo(x+26,y+40);ctx.moveTo(x-14,y+5);ctx.lineTo(x+14,y+5);ctx.moveTo(x-20,y+25);ctx.lineTo(x+20,y+25);ctx.stroke();
+ var on=(Math.floor(gameTime*1.5)%2)===0;ctx.fillStyle='#ff5a4a';ctx.globalAlpha=on?1:0.25;ctx.beginPath();ctx.arc(x,y-52,4,0,7);ctx.fill();ctx.globalAlpha=1;}
+function winGame(){won=true;try{store.del(SAVE_KEY);}catch(e){}
+ document.getElementById('winStat').textContent='구조 신호를 보냈다. 생존 '+day+'일 · 기계 '+stats.kills+'대 처치\n나무 '+stats.woodTotal+' 채집 · 플레이 '+Math.floor(gameTime/60)+'분 '+Math.floor(gameTime%60)+'초';
+ document.getElementById('win').style.display='flex';}
+function newGame(){won=false;try{store.del(SAVE_KEY);}catch(e){}
  P=newP();day=1;phase='day';tSec=0;dead=false;stats={kills:0,woodTotal:0};night1Done=false;tutStep=0;tutDone=false;qDone={};
  makeWorld();weather='clear';supply=null;tracers=[];spawnMach();started=true;hideOverlays();showMsg('ASI가 세상을 집어삼켰다. 살아남아라.');save();}
 function continueGame(){var d=null;try{d=JSON.parse(store.get(SAVE_KEY));}catch(e){}
@@ -391,7 +402,7 @@ function drawTreeP(e){var x=e.x,y=e.y,R=e.sz*0.62,sd=((e.x*13.7+e.y*7.3)%6)/6;
  ctx.fillStyle='#9ccc66';ctx.beginPath();ctx.arc(x-R*0.42,y-R*1.1,R*0.18,0,7);ctx.fill();}
 function drawBushP(e){var x=e.x,y=e.y,R=e.sz*0.55;shadowEl(x,y+R*0.4,R*1.1,R*0.45,0.32);
  ctx.fillStyle='#1f3a24';ctx.beginPath();ctx.arc(x,y-R*0.2,R,0,7);ctx.fill();ctx.fillStyle='#3f6b3a';ctx.beginPath();ctx.arc(x-R*0.3,y-R*0.5,R*0.5,0,7);ctx.fill();}
-function drawRockP(e){var x=e.x,y=e.y,R=e.sz*0.6;shadowEl(x,y+R*0.3,R*1.1,R*0.45,0.35);if(drawTS('rock',x,y,e.sz*1.6))return;
+function drawRockP(e){var x=e.x,y=e.y,R=e.sz*0.6;shadowEl(x,y+R*0.3,R*1.1,R*0.45,0.35);
  ctx.fillStyle=e.v==='rockA'?'#6c7075':'#575c62';ctx.beginPath();for(var i=0;i<7;i++){var a=i*Math.PI*2/7;var rr2=R*(0.8+0.2*((i*37)%5)/4);ctx.lineTo(x+Math.cos(a)*rr2,y+Math.sin(a)*rr2*0.8);}ctx.closePath();ctx.fill();
  ctx.fillStyle='rgba(220,225,230,.35)';ctx.beginPath();ctx.ellipse(x-R*0.3,y-R*0.35,R*0.4,R*0.2,-0.4,0,7);ctx.fill();}
 function drawScrapP(e){var x=e.x,y=e.y,R=e.sz*0.5;shadowEl(x,y+R*0.3,R,R*0.5,0.35);
@@ -425,7 +436,7 @@ function entImg(e){if(e._c)return e._c;var pad=e.k==='ruin'?Math.max(e.w,e.h)/2+
  drawEntRaw(Object.assign({},e,{x:pad,y:pad}));ctx=sv;e._c=c;e._p=pad;return c;}
 function drawEnt(e){if(e.k==='cache'){drawCacheP(e);return;}
  if(STATIC[e.k]){var c=entImg(e);ctx.drawImage(c,e.x-e._p,e.y-e._p,c.width/2,c.height/2);return;}drawEntRaw(e);}
-function drawEntRaw(e){if(e.k==='ruin')drawRuinP(e);else if(e.k==='tree')drawTreeP(e);else if(e.k==='bush')drawBushP(e);else if(e.k==='rock')drawRockP(e);else if(e.k==='scrap')drawScrapP(e);else if(e.k==='crate')drawCrateP(e);else if(e.k==='water')drawWaterP(e);else if(e.k==='wreck')drawWreckP(e);else if(e.k==='barrel')drawBarrelP(e);}
+function drawEntRaw(e){if(e.k==='ruin')drawRuinP(e);else if(e.k==='tree')drawTreeP(e);else if(e.k==='bush')drawBushP(e);else if(e.k==='rock')drawRockP(e);else if(e.k==='scrap')drawScrapP(e);else if(e.k==='crate')drawCrateP(e);else if(e.k==='water')drawWaterP(e);else if(e.k==='wreck')drawWreckP(e);else if(e.k==='barrel')drawBarrelP(e);else if(e.k==='tower')drawTowerP(e);}
 function drawShelterP(){var x=shelter.x,y=shelter.y;shadowEl(x,y+30,46,14,0.45);
  ctx.fillStyle='#6d5a45';ctx.fillRect(x-42,y-30,84,60);ctx.fillStyle='#8a7459';ctx.fillRect(x-42,y-30,84,8);
  ctx.fillStyle='#3e4a54';ctx.fillRect(x-48,y-40,96,14);ctx.fillStyle='#56646f';ctx.fillRect(x-48,y-40,96,4);
@@ -521,25 +532,19 @@ function draw(){if(!cv)return;checkZone();var dpr=Math.min(3,window.devicePixelR
  if(hurtFlash>0){ctx.fillStyle='rgba(255,40,40,'+(hurtFlash*1.2)+')';ctx.fillRect(0,0,w,h);}
  if(P.hp<35&&!dead){ctx.fillStyle='rgba(180,0,0,'+(0.15*(1-P.hp/35))+')';ctx.fillRect(0,0,w,h);}
  if(phase==='dusk'){ctx.fillStyle='rgba(10,12,20,'+(tSec/15*0.55)+')';ctx.fillRect(0,0,w,h);}
- if(phase==='night')drawNight(w,h);
+ if(phase==='night')drawNight(w,h);else if(NDIM)NDIM.style.display='none';
  vigUpd();
  drawArrows(w,h);
  drawJoy();
  drawMinimap();drawCompass(w);
  updHud();updQuests();updTutorial();}
 
+var NDIM=null;
 function drawNight(w,h){
- if(!lc||lc.width!==w||lc.height!==h){lc=document.createElement('canvas');lc.width=w;lc.height=h;lg=lc.getContext('2d');}
- lg.setTransform(1,0,0,1,0,0);lg.globalCompositeOperation='source-over';lg.clearRect(0,0,w,h);
- lg.fillStyle='rgba(4,6,12,0.78)';lg.fillRect(0,0,w,h);
- lg.globalCompositeOperation='destination-out';
- var px=P.x-cam.x,py=P.y-cam.y,R=380,f=P.face;
- var g=lg.createRadialGradient(px,py,4,px,py,60);g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(1,'rgba(0,0,0,0)');lg.fillStyle=g;lg.beginPath();lg.arc(px,py,60,0,7);lg.fill();
- var cg=lg.createRadialGradient(px,py,20,px,py,R);cg.addColorStop(0,'rgba(0,0,0,1)');cg.addColorStop(0.5,'rgba(0,0,0,.95)');cg.addColorStop(1,'rgba(0,0,0,0)');
- lg.fillStyle=cg;lg.beginPath();lg.moveTo(px,py);lg.arc(px,py,R,f-0.5,f+0.5);lg.closePath();lg.fill();
- if(shelter){var sx=shelter.x-cam.x,sy=shelter.y+46-cam.y;var fg=lg.createRadialGradient(sx,sy,6,sx,sy,230);fg.addColorStop(0,'rgba(0,0,0,1)');fg.addColorStop(0.6,'rgba(0,0,0,.9)');fg.addColorStop(1,'rgba(0,0,0,0)');lg.fillStyle=fg;lg.beginPath();lg.arc(sx,sy,230,0,7);lg.fill();}
- lg.globalCompositeOperation='source-over';
- ctx.drawImage(lc,0,0,w,h);
+ if(!NDIM){NDIM=document.createElement('div');NDIM.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:3';document.body.appendChild(NDIM);}
+ var px=P.x-cam.x,py=P.y-cam.y;NDIM.style.display='block';
+ NDIM.style.background='radial-gradient(circle at '+px.toFixed(0)+'px '+py.toFixed(0)+'px, rgba(4,6,12,0) 0px, rgba(4,6,12,0.55) 60px, rgba(4,6,12,0.78) 380px)';
+ var f=P.face;
  var fl2=ctx.createRadialGradient(px,py,8,px,py,210);fl2.addColorStop(0,'rgba(200,228,255,0.22)');fl2.addColorStop(1,'rgba(200,228,255,0)');ctx.save();ctx.globalCompositeOperation='lighter';ctx.fillStyle=fl2;ctx.beginPath();ctx.arc(px,py,210,0,7);ctx.fill();ctx.restore();
  for(var i=0;i<5;i++){var fxp=((gameTime*14+i*420)%(w+500))-250,fyp=h*(0.25+0.14*i)+Math.sin(gameTime*0.4+i)*25;
   var fg2=ctx.createRadialGradient(fxp,fyp,0,fxp,fyp,160);fg2.addColorStop(0,'rgba(170,180,190,.07)');fg2.addColorStop(1,'rgba(170,180,190,0)');ctx.fillStyle=fg2;ctx.fillRect(fxp-160,fyp-160,320,320);}
@@ -585,9 +590,10 @@ function boot(){cv=document.getElementById('cv');ctx=cv.getContext('2d');loadSpr
  var bind=function(id,fn){document.getElementById(id).addEventListener('pointerdown',function(e){e.preventDefault();e.stopPropagation();if(started&&!dead)fn();});};
  bind('bAct',tryGather);bind('bAtk',tryAtk);bind('bEat',eat);bind('bDrink',drink);bind('bMenu',menuUI);
  document.getElementById('bMute').addEventListener('pointerdown',function(e){e.stopPropagation();e.preventDefault();audioInit();toggleMute();},true);
- document.getElementById('btnNew').addEventListener('pointerdown',function(e){e.preventDefault();audioInit();ambientStart();newGame();});
+ document.getElementById('btnNew').addEventListener('pointerdown',function(e){e.preventDefault();audioInit();ambientStart();askNew();});
  document.getElementById('btnCont').addEventListener('pointerdown',function(e){e.preventDefault();audioInit();ambientStart();continueGame();});
  document.getElementById('btnRetry').addEventListener('pointerdown',function(e){e.preventDefault();newGame();});
+ document.getElementById('btnWinRetry').addEventListener('pointerdown',function(e){e.preventDefault();document.getElementById('win').style.display='none';newGame();});
  cv.addEventListener('pointerdown',function(e){if(!started||dead||joy.id!==null)return;joy.id=e.pointerId;joy.ox=e.clientX;joy.oy=e.clientY;joy.dx=0;joy.dy=0;audioInit();});
  cv.addEventListener('pointermove',function(e){if(e.pointerId!==joy.id)return;var dx=e.clientX-joy.ox,dy=e.clientY-joy.oy,l=Math.hypot(dx,dy),r=50;
   if(l>r){joy.ox+=dx-dx*r/l;joy.oy+=dy-dy*r/l;dx=dx*r/l;dy=dy*r/l;}
