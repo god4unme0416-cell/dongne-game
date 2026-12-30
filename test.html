@@ -405,7 +405,7 @@ function drawRuinP(e){var x0=e.x-e.w/2,y0=e.y-e.h/2,w=e.w,h=e.h,t=12;
  ctx.fillStyle='#6e655a';[[0.1,0.9,8,5],[0.7,0.95,11,6],[0.95,0.2,7,6],[0.42,1.05,10,5]].forEach(function(q){ctx.fillRect(x0+w*q[0],y0+h*q[1]-q[3]/2,q[2],q[3]);});
  ctx.strokeStyle='#4b4b4b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x0+w*0.55,y0);ctx.lineTo(x0+w*0.6,y0-10);ctx.moveTo(x0+w*0.65,y0);ctx.lineTo(x0+w*0.7,y0-7);ctx.stroke();
  ctx.strokeStyle='#2a2622';ctx.lineWidth=2;ctx.strokeRect(x0,y0,w,h);}
-var STATIC={tree:1,bush:1,rock:1,scrap:1,crate:1,ruin:1,water:1,wreck:1,barrel:1};
+var STATIC={}; /* static-entity bitmap cache measured SLOWER in headless (25.4 vs 16.6 ms draw), so off */
 function entImg(e){if(e._c)return e._c;var pad=e.k==='ruin'?Math.max(e.w,e.h)/2+26:e.k==='wreck'?46:e.k==='water'?42:e.k==='barrel'?30:(e.sz||34)*1.1+26;
  var S=2,c=document.createElement('canvas');c.width=c.height=Math.ceil(pad*2*S);var g=c.getContext('2d');g.scale(S,S);var sv=ctx;ctx=g;
  drawEntRaw(Object.assign({},e,{x:pad,y:pad}));ctx=sv;e._c=c;e._p=pad;return c;}
