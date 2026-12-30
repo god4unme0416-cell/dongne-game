@@ -200,7 +200,7 @@ function updMach(dt){
    else{m.vx=(P.x-m.x)/d*sp;m.vy=(P.y-m.y)/d*sp;if(d<330&&m.cd<=0&&m.warn<=0){m.warn=0.9;m.cd=3.2;}}
   }else{m.wander+=rr(-0.6,0.6)*dt*2;m.vx=Math.cos(m.wander)*30;m.vy=Math.sin(m.wander)*30;}
   m.x+=m.vx*dt;m.y+=m.vy*dt;m.x=Math.max(20,Math.min(W-20,m.x));m.y=Math.max(20,Math.min(H-20,m.y));
-  if((m.k==='dog'||m.k==='crab')&&d<(m.k==='crab'?30:26)&&!inSh){P.hp-=dt*(m.k==='crab'?8:(day<=2?6:14));hurtFlash=0.2;shake=Math.max(shake,0.1);}
+  if((m.k==='dog'||m.k==='crab')&&d<(m.k==='crab'?30:26)&&!inSh){P.hp-=DMG_MUL*dt*(m.k==='crab'?8:(day<=2?6:14));hurtFlash=0.2;shake=Math.max(shake,0.1);}
   if(m.hp<=0){mach.splice(i,1);stats.kills++;fxBurst(m.x,m.y);SFX.death();shake=0.3;
    var pl=m.k==='drone'?2:m.k==='dog'?3:8;P.inv.parts+=pl;if(m.k==='sentinel')P.inv.metal+=4;
    floatTxt(m.x,m.y-20,'+'+pl+' 부품','#79c0ff');showMsg('기계 파괴! 부품 획득');}
@@ -208,7 +208,7 @@ function updMach(dt){
 function updProj(dt){
  for(var i=projs.length-1;i>=0;i--){var p=projs[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;
   if(inShelterZone(p.x,p.y)){projs.splice(i,1);continue;}
-  if(!dead&&dist(p,P)<16){P.hp-=p.dmg;hurtFlash=0.3;shake=0.15;SFX.hurt();floatTxt(P.x,P.y-30,'-'+p.dmg,'#ff7b72');projs.splice(i,1);continue;}
+  if(!dead&&dist(p,P)<16){P.hp-=p.dmg*DMG_MUL;hurtFlash=0.3;shake=0.15;SFX.hurt();floatTxt(P.x,P.y-30,'-'+p.dmg,'#ff7b72');projs.splice(i,1);continue;}
   if(p.life<=0||p.x<0||p.y<0||p.x>W||p.y>H)projs.splice(i,1);}}
 
 /* ---------- player ---------- */
@@ -539,7 +539,7 @@ function draw(){if(!cv)return;checkZone();var dpr=Math.min(3,window.devicePixelR
  drawMinimap();drawCompass(w);
  updHud();updQuests();updTutorial();}
 
-var NDIM=null;var ENEMY_ADD=2,hbT=0,windSrc=null,windG=null;
+var NDIM=null;var DMG_MUL=1,ENEMY_ADD=2,hbT=0,windSrc=null,windG=null;
 function drawNight(w,h){
  if(!NDIM){NDIM=document.createElement('div');NDIM.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:3';document.body.appendChild(NDIM);}
  NDIM.style.display='block';
