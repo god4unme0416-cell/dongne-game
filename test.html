@@ -246,7 +246,7 @@ function tryGather(){if(P.gathCd>0||dead)return;var got=null;
   else if(e.k==='crate'){e.hp=0;e.dead=true;var r=rs();fx('chip',e.x,e.y,'#c9a227',12);if(r<0.3){P.inv.food++;got='통조림 +1';}else if(r<0.55){P.inv.water++;got='정수 +1';}else if(r<0.8){P.ammo+=5;got='탄약 +5';}else{P.inv.parts++;got='전자부품 +1';}floatTxt(e.x,e.y-24,got,'#ffd97a');}
   else if(e.k==='water'){P.inv.water+=2;P.thirst=Math.min(100,P.thirst+15);got='물 보충';floatTxt(e.x,e.y-20,'+2 water','#79c0ff');}
   if(got){SFX.gather();P.gathCd=0.5;showMsg(got);break;}}
- if(!got)showMsg('주변에 자원이 없다');}
+ if(!got){var nt=null,nd=1e9;ents.forEach(function(e){if(e.k==='tree'){var dd=Math.hypot(e.x-P.x,e.y-P.y);if(dd<nd){nd=dd;nt=e;}}});showMsg(nt&&nd<170?'나무가 가까이 있다. 나무 옆 바로 앞까지 붙어라':'주변에 자원이 없다 — 나무가 있는 곳으로 가라');}}
 function dmgMach(m,dmg){m.hp-=dmg;m.alert=1.5;m.flash=0.12;var kb=Math.hypot(m.x-P.x,m.y-P.y)||1;m.x+=(m.x-P.x)/kb*14;m.y+=(m.y-P.y)/kb*14;fx('dust',m.x,m.y,'#c9b38a',4);fx('spark',m.x,m.y,'#ff7b72',8);floatTxt(m.x,m.y-26,'-'+dmg,'#ffd97a');shake=Math.max(shake,0.15);SFX.hit();}
 function tryAtk(){if(P.atkCd>0||dead)return;
  var w=P.weapon;
@@ -539,7 +539,7 @@ function draw(){if(!cv)return;checkZone();var dpr=Math.min(3,window.devicePixelR
  drawMinimap();drawCompass(w);
  updHud();updQuests();updTutorial();}
 
-var NDIM=null;var DMG_MUL=1,ENEMY_ADD=2,hbT=0,windSrc=null,windG=null;
+var NDIM=null;var DMG_MUL=0.6,ENEMY_ADD=2,hbT=0,windSrc=null,windG=null;
 function drawNight(w,h){
  if(!NDIM){NDIM=document.createElement('div');NDIM.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:3';document.body.appendChild(NDIM);}
  NDIM.style.display='block';
